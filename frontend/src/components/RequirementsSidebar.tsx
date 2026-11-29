@@ -94,7 +94,7 @@ function CategoryCard({ cat }: { cat: AuditCategory }) {
                   {plannedElectives.map(r => (
                     <div key={r.id} className="flex items-start gap-2 text-sm text-blue-500">
                       <span className="mt-0.5">◷</span>
-                      <span>{r.course_code} — planned</span>
+                      <span>{r.course_code} — {r.course_name} (planned)</span>
                     </div>
                   ))}
                 </>

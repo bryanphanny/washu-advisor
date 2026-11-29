@@ -6,30 +6,36 @@ from google.genai import types, errors as genai_errors
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, GUEST_USER_ID
 from app.api.routes.courses import get_course
 from app.api.routes.requirements import _compute_audit
 from app.database import get_db
-from app.knowledge.retrieval import retrieve_context
 
 router = APIRouter()
 
-_BASE_SYSTEM = """You are an AI academic advisor for Washington University in St. Louis students.
+_BASE_SYSTEM = """You are an AI academic advisor for Washington University in St. Louis (WashU) students.
 
-You help students with:
-- Understanding and planning their degree requirements
-- Choosing courses and electives
-- Academic policies (add/drop, withdrawals, grading)
-- General career and internship preparation advice for CS and business students
-- Graduation planning and timeline
+You have two categories of tools available:
 
-You have real-time tools to check the student's live degree progress, planned courses, and course catalog details.
-Always use these tools when answering questions about the student's specific requirements or course plan.
+1. STUDENT DATA TOOLS (always use these for questions about this specific student):
+   - get_degree_audit: full real-time degree audit with satisfied/unsatisfied requirements
+   - get_remaining_requirements: only the incomplete requirements
+   - get_planned_courses: courses the student has planned for future semesters
+   - get_course_info: catalog details for a specific course
 
-Be helpful, specific, and actionable. When relevant context is provided below, use it to give concrete answers.
-Do not reference any specific student by name or make assumptions about a student's background beyond what their degree audit shows."""
+2. GOOGLE SEARCH (use for WashU policies, course descriptions, prerequisites, deadlines, and any information that may have changed):
+   - Search washu.edu, engineering.wustl.edu, olin.wustl.edu, and bulletin.wustl.edu for authoritative, current information
+   - Prefer official WashU sources over generic academic advice
 
-_TOOLS = [types.Tool(function_declarations=[
+BEHAVIOR GUIDELINES:
+- For questions about THIS student's specific progress or requirements, ALWAYS call the student data tools first.
+- For questions about WashU policies, course content, prerequisites, registration deadlines, or anything that needs to be current and accurate, use Google Search to find the answer from primary sources.
+- Combine both: pull the student's data, then search for relevant policy context if needed.
+- Be specific and actionable. Reference exact course codes and credit counts from the degree audit.
+- Do not make up policy details — search for them."""
+
+# Student data tools (personalized, pull from live DB)
+_STUDENT_TOOLS = types.Tool(function_declarations=[
     types.FunctionDeclaration(
         name="get_degree_audit",
         description="Full degree audit showing satisfied and unsatisfied requirements across all categories.",
@@ -56,10 +62,19 @@ _TOOLS = [types.Tool(function_declarations=[
             required=["course_code"],
         ),
     ),
-])]
+])
+
+# Google Search grounding — gives the model access to live web sources
+_SEARCH_TOOL = types.Tool(google_search=types.GoogleSearch())
+
+_TOOLS = [_STUDENT_TOOLS, _SEARCH_TOOL]
+
+_KNOWN_TOOLS = {"get_degree_audit", "get_remaining_requirements", "get_planned_courses", "get_course_info"}
 
 
 def _run_tool(name: str, args: dict, user_id: str) -> dict:
+    if name not in _KNOWN_TOOLS:
+        return {"error": f"Unknown tool: {name}"}
     try:
         if name == "get_degree_audit":
             return {"result": _compute_audit(user_id)}
@@ -83,7 +98,7 @@ def _run_tool(name: str, args: dict, user_id: str) -> dict:
             return {"result": get_course(args.get("course_code", ""))}
     except Exception as e:
         return {"error": str(e)}
-    return {"error": f"Unknown tool: {name}"}
+    return {"error": f"Unhandled tool: {name}"}
 
 
 def _generate_with_retry(client: genai.Client, contents, config, max_attempts: int = 4):
@@ -106,29 +121,28 @@ class ChatMessage(BaseModel):
     history: list[dict] = []
 
 
+MAX_TOOL_ROUNDS = 10
+
+
 @router.post("/")
 def chat(body: ChatMessage, current_user_id: str = Depends(get_current_user)):
-    db = get_db()
-    perm = db.table("user_permissions").select("can_use_ai").eq("user_id", current_user_id).execute()
-    if not perm.data or not perm.data[0]["can_use_ai"]:
-        raise HTTPException(status_code=403, detail="AI advisor access not enabled for your account")
+    if current_user_id != GUEST_USER_ID:
+        db = get_db()
+        perm = db.table("user_permissions").select("can_use_ai").eq("user_id", current_user_id).execute()
+        if not perm.data or not perm.data[0]["can_use_ai"]:
+            raise HTTPException(status_code=403, detail="AI advisor access not enabled for your account")
 
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-    rag_context = retrieve_context(body.message, client)
-    system_prompt = _BASE_SYSTEM
-    if rag_context:
-        system_prompt += f"\n\nRELEVANT RESEARCH CONTEXT:\n\n{rag_context}"
-
     config = types.GenerateContentConfig(
-        system_instruction=system_prompt,
+        system_instruction=_BASE_SYSTEM,
         tools=_TOOLS,
         max_output_tokens=8192,
     )
 
     contents = list(body.history) + [{"role": "user", "parts": [{"text": body.message}]}]
 
-    for _ in range(8):
+    for _ in range(MAX_TOOL_ROUNDS):
         response = _generate_with_retry(client, contents, config)
 
         parts = response.candidates[0].content.parts
@@ -160,4 +174,4 @@ def chat(body: ChatMessage, current_user_id: str = Depends(get_current_user)):
         ]
         contents.append({"role": "user", "parts": fn_parts})
 
-    return {"reply": "Reached tool call limit. Please try a more specific question.", "history": contents}
+    return {"reply": "I reached the tool call limit. Please try a more specific question.", "history": contents}

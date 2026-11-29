@@ -70,8 +70,11 @@ export default function TranscriptUpload({ onImported }: Props) {
 
       {/* Modal overlay */}
       {step !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          onClick={step !== 'uploading' ? cancel : undefined}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6" onClick={e => e.stopPropagation()}>
 
             {step === 'warn' && (
               <>
@@ -126,6 +129,12 @@ export default function TranscriptUpload({ onImported }: Props) {
                 <div className="w-10 h-10 border-4 border-gray-200 rounded-full animate-spin" style={{ borderTopColor: '#A51417' }} />
                 <div className="text-base font-semibold text-gray-700">Importing transcript...</div>
                 <div className="text-sm text-gray-400">Parsing your coursework</div>
+                <button
+                  onClick={cancel}
+                  className="text-xs text-gray-400 hover:text-gray-600 underline mt-1 transition-colors"
+                >
+                  Cancel
+                </button>
               </div>
             )}
 

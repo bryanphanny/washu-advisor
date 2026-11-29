@@ -1,20 +1,16 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
-import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MeasuringStrategy, pointerWithin } from '@dnd-kit/core'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MeasuringStrategy, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core'
 import NavBar from '@/components/NavBar'
 import RequirementsSidebar from '@/components/RequirementsSidebar'
 import SemesterGrid from '@/components/SemesterGrid'
 import CourseCatalog from '@/components/CourseCatalog'
 import Chat from '@/components/Chat'
 import { api } from '@/lib/api'
-import { useAuth } from '@/components/AuthProvider'
 import type { AuditCategory, UserCourse, Course, Semester } from '@/lib/types'
 
 export default function Page() {
-  const { session } = useAuth()
-  const router = useRouter()
   const [audit, setAudit] = useState<AuditCategory[]>([])
   const [userCourses, setUserCourses] = useState<UserCourse[]>([])
   const [catalog, setCatalog] = useState<Course[]>([])
@@ -22,6 +18,11 @@ export default function Page() {
   const [activeCourse, setActiveCourse] = useState<Course | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  )
 
   const computeGPA = useCallback((courses: UserCourse[], includePlanned: boolean) => {
     const gradable = courses.filter(c =>
@@ -56,10 +57,12 @@ export default function Page() {
     }
   }, [])
 
+  const initRef = useRef(false)
   useEffect(() => {
-    if (!session) { router.push('/login'); return }
+    if (initRef.current) return
+    initRef.current = true
     loadAll()
-  }, [session, router, loadAll])
+  }, [loadAll])
 
   const refreshAudit = async () => {
     const auditData = await api.requirements.audit()
@@ -127,7 +130,30 @@ export default function Page() {
     await refreshAudit()
   }
 
-  if (!session) return null
+  const sortSemesters = (list: Semester[]) =>
+    [...list].sort((a, b) =>
+      a.year !== b.year ? a.year - b.year : ['Spring','Summer','Fall'].indexOf(a.term) - ['Spring','Summer','Fall'].indexOf(b.term)
+    )
+
+  const handleAddSemester = async (term: string, year: number) => {
+    const sem = await api.planner.addSemester(term, year)
+    setSemesters(prev => sortSemesters([...prev, sem]))
+  }
+
+  const handleRemoveSemester = async (id: number) => {
+    await api.planner.removeSemester(id)
+    setSemesters(prev => prev.filter(s => s.id !== id))
+    setUserCourses(prev => prev.filter(c => c.semester_id !== id))
+    await refreshAudit()
+  }
+
+  const handleGenerateSemesters = async (startTerm: string, startYear: number) => {
+    const updated = await api.planner.generateSemesters(startTerm, startYear)
+    setSemesters(sortSemesters(updated))
+    const refreshed = await api.planner.all()
+    setUserCourses(refreshed)
+    await refreshAudit()
+  }
 
   if (loading) {
     return (
@@ -167,6 +193,7 @@ export default function Page() {
 
   return (
     <DndContext
+      sensors={sensors}
       collisionDetection={pointerWithin}
       measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
       onDragStart={handleDragStart}
@@ -183,6 +210,9 @@ export default function Page() {
             onSetGrade={handleSetGrade}
             onAddAP={handleAddAP}
             onRemoveAP={handleRemoveAP}
+            onAddSemester={handleAddSemester}
+            onRemoveSemester={handleRemoveSemester}
+            onGenerateSemesters={handleGenerateSemesters}
             currentGPA={computeGPA(userCourses, false) ?? 0}
             projectedGPA={computeGPA(userCourses, true)}
             totalCredits={computeTotalCredits(userCourses)}

@@ -15,11 +15,14 @@ class CourseCreate(BaseModel):
 
 @router.get("/")
 def list_courses(department: str | None = None):
-    db = get_db()
-    query = db.table("courses").select("*")
-    if department:
-        query = query.eq("department", department)
-    return query.order("code").execute().data
+    try:
+        db = get_db()
+        query = db.table("courses").select("*")
+        if department:
+            query = query.eq("department", department)
+        return query.order("code").execute().data
+    except Exception:
+        return []
 
 
 @router.get("/{code}")

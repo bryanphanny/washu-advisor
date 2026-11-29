@@ -286,9 +286,10 @@ interface SemesterColumnProps {
   courses: UserCourse[]
   onRemove: (id: number) => void
   onSetGrade: (id: number, grade: string | null, gradePoints: number | null) => void
+  onRemoveSemester?: (id: number) => void
 }
 
-function SemesterColumn({ semester, courses, onRemove, onSetGrade }: SemesterColumnProps) {
+function SemesterColumn({ semester, courses, onRemove, onSetGrade, onRemoveSemester }: SemesterColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: `semester-${semester.id}` })
   const label        = `${semester.term} ${semester.year}`
   const totalCredits = courses.reduce((s, c) => s + c.credits, 0)
@@ -296,7 +297,18 @@ function SemesterColumn({ semester, courses, onRemove, onSetGrade }: SemesterCol
   return (
     <div className="flex flex-col">
       <div className="mb-3">
-        <div className="text-base font-bold text-gray-800">{label}</div>
+        <div className="flex items-center justify-between">
+          <div className="text-base font-bold text-gray-800">{label}</div>
+          {!semester.is_completed && onRemoveSemester && (
+            <button
+              onClick={() => onRemoveSemester(semester.id)}
+              className="text-gray-300 hover:text-red-500 transition-colors text-sm leading-none ml-2"
+              title={`Remove ${label}`}
+            >
+              ✕
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-2.5 mt-1.5">
           {semester.is_completed
             ? <span className="text-sm bg-green-100 text-green-700 px-2.5 py-0.5 rounded-full font-semibold">Completed</span>
@@ -333,6 +345,163 @@ function SemesterColumn({ semester, courses, onRemove, onSetGrade }: SemesterCol
   )
 }
 
+interface AddSemesterFormProps {
+  onAdd: (term: string, year: number) => Promise<void>
+}
+
+function AddSemesterForm({ onAdd }: AddSemesterFormProps) {
+  const [open, setOpen]     = useState(false)
+  const [term, setTerm]     = useState('Fall')
+  const [year, setYear]     = useState(new Date().getFullYear() + 1)
+  const [saving, setSaving] = useState(false)
+  const [error, setError]   = useState<string | null>(null)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setError(null)
+    try {
+      await onAdd(term, year)
+      setOpen(false)
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message.includes('409') ? 'That semester already exists.' : 'Failed to add semester.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="text-sm font-semibold text-gray-400 border-2 border-dashed border-gray-200 rounded-xl px-4 py-2.5 hover:border-[#A51417] hover:text-[#A51417] transition-colors"
+      >
+        + Add Semester
+      </button>
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex items-center gap-2 flex-wrap">
+      <select
+        value={term}
+        onChange={e => setTerm(e.target.value)}
+        className="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:border-[#A51417] bg-white"
+      >
+        <option>Fall</option>
+        <option>Spring</option>
+        <option>Summer</option>
+      </select>
+      <input
+        type="number"
+        value={year}
+        onChange={e => setYear(Number(e.target.value))}
+        min={2000}
+        max={2040}
+        className="text-sm border border-gray-200 rounded-lg px-3 py-2 w-24 focus:outline-none focus:border-[#A51417]"
+      />
+      <button
+        type="submit"
+        disabled={saving}
+        className="text-sm font-semibold text-white px-4 py-2 rounded-lg disabled:opacity-40"
+        style={{ backgroundColor: '#A51417' }}
+      >
+        {saving ? '...' : 'Add'}
+      </button>
+      <button
+        type="button"
+        onClick={() => { setOpen(false); setError(null) }}
+        className="text-sm text-gray-400 hover:text-gray-600 px-2 py-2"
+      >
+        Cancel
+      </button>
+      {error && <span className="text-xs text-red-500">{error}</span>}
+    </form>
+  )
+}
+
+interface ConfigurePlanModalProps {
+  onGenerate: (startTerm: string, startYear: number) => Promise<void>
+  onClose: () => void
+}
+
+function ConfigurePlanModal({ onGenerate, onClose }: ConfigurePlanModalProps) {
+  const currentYear = new Date().getFullYear()
+  const [startTerm, setStartTerm] = useState('Fall')
+  const [startYear, setStartYear] = useState(currentYear - 1)
+  const [saving, setSaving]       = useState(false)
+  const [error, setError]         = useState<string | null>(null)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setError(null)
+    try {
+      await onGenerate(startTerm, startYear)
+      onClose()
+    } catch {
+      setError('Failed to generate semester plan. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl p-7 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
+        <h2 className="text-lg font-bold text-gray-900 mb-1">Configure Semester Plan</h2>
+        <p className="text-sm text-gray-500 mb-5">
+          Select your first semester at WashU. Semesters that have already passed will be marked completed. Planned semesters will be regenerated — completed semesters and their courses are preserved.
+        </p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex gap-3">
+            <div className="flex-1">
+              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">Term</label>
+              <select
+                value={startTerm}
+                onChange={e => setStartTerm(e.target.value)}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#A51417]"
+              >
+                <option>Fall</option>
+                <option>Spring</option>
+              </select>
+            </div>
+            <div className="flex-1">
+              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">Year</label>
+              <input
+                type="number"
+                value={startYear}
+                onChange={e => setStartYear(Number(e.target.value))}
+                min={2015}
+                max={2040}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#A51417]"
+              />
+            </div>
+          </div>
+          {error && <p className="text-xs text-red-500">{error}</p>}
+          <div className="flex gap-3 pt-1">
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 text-sm font-semibold text-white py-2.5 rounded-xl disabled:opacity-40"
+              style={{ backgroundColor: '#A51417' }}
+            >
+              {saving ? 'Generating...' : 'Generate Plan'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 text-sm font-semibold text-gray-500 bg-gray-100 hover:bg-gray-200 py-2.5 rounded-xl"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 interface Props {
   semesters: Semester[]
   userCourses: UserCourse[]
@@ -340,18 +509,28 @@ interface Props {
   onSetGrade: (id: number, grade: string | null, gradePoints: number | null) => void
   onAddAP: (course: { course_code: string; course_name: string; credits: number }) => Promise<void>
   onRemoveAP: (id: number) => void
+  onAddSemester: (term: string, year: number) => Promise<void>
+  onRemoveSemester: (id: number) => Promise<void>
+  onGenerateSemesters: (startTerm: string, startYear: number) => Promise<void>
   currentGPA: number
   projectedGPA: number | null
   totalCredits: number
 }
 
-export default function SemesterGrid({ semesters, userCourses, onRemovePlanned, onSetGrade, onAddAP, onRemoveAP, currentGPA, projectedGPA, totalCredits }: Props) {
+export default function SemesterGrid({ semesters, userCourses, onRemovePlanned, onSetGrade, onAddAP, onRemoveAP, onAddSemester, onRemoveSemester, onGenerateSemesters, currentGPA, projectedGPA, totalCredits }: Props) {
+  const [configuringPlan, setConfiguringPlan] = useState(false)
   const apCourses         = userCourses.filter(c => c.is_transfer)
   const coursesBySemester = (semId: number) =>
     userCourses.filter(c => c.semester_id === semId && !c.is_transfer)
 
   return (
     <main className="flex-1 overflow-hidden flex flex-col bg-white min-w-0">
+      {configuringPlan && (
+        <ConfigurePlanModal
+          onGenerate={onGenerateSemesters}
+          onClose={() => setConfiguringPlan(false)}
+        />
+      )}
       <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
         <div>
           <h1 className="text-lg font-bold text-gray-900">Semester Planner</h1>
@@ -374,10 +553,16 @@ export default function SemesterGrid({ semesters, userCourses, onRemovePlanned, 
             <div className="text-sm text-gray-400 font-medium">Credits</div>
             <div className="font-bold text-xl text-gray-900">{totalCredits}/120</div>
           </div>
+          <button
+            onClick={() => setConfiguringPlan(true)}
+            className="text-sm font-semibold text-gray-500 border border-gray-200 rounded-xl px-4 py-2 hover:border-[#A51417] hover:text-[#A51417] transition-colors"
+          >
+            Configure Plan
+          </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
         <div className="flex gap-5">
           {/* AP / Transfer Credits column */}
           <APCreditColumn
@@ -390,16 +575,22 @@ export default function SemesterGrid({ semesters, userCourses, onRemovePlanned, 
           <div className="flex-shrink-0 w-px bg-gray-200 self-stretch" />
 
           {/* Semester grid */}
-          <div className="flex-1 grid grid-cols-2 gap-5 min-w-0">
-            {semesters.map(s => (
-              <SemesterColumn
-                key={s.id}
-                semester={s}
-                courses={coursesBySemester(s.id)}
-                onRemove={onRemovePlanned}
-                onSetGrade={onSetGrade}
-              />
-            ))}
+          <div className="flex-1 min-w-0 flex flex-col gap-5">
+            <div className="grid grid-cols-2 gap-5">
+              {semesters.map(s => (
+                <SemesterColumn
+                  key={s.id}
+                  semester={s}
+                  courses={coursesBySemester(s.id)}
+                  onRemove={onRemovePlanned}
+                  onSetGrade={onSetGrade}
+                  onRemoveSemester={onRemoveSemester}
+                />
+              ))}
+            </div>
+            <div className="pt-1">
+              <AddSemesterForm onAdd={onAddSemester} />
+            </div>
           </div>
         </div>
       </div>

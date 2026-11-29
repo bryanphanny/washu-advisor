@@ -1,4 +1,5 @@
 from io import BytesIO
+from datetime import date as _date
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
 from pydantic import BaseModel
 from openpyxl import load_workbook
@@ -7,16 +8,27 @@ from app.api.deps import get_current_user
 
 router = APIRouter()
 
-DEFAULT_SEMESTERS = [
-    {"term": "Fall",   "year": 2024, "is_completed": False},
-    {"term": "Spring", "year": 2025, "is_completed": False},
-    {"term": "Fall",   "year": 2025, "is_completed": False},
-    {"term": "Spring", "year": 2026, "is_completed": False},
-    {"term": "Fall",   "year": 2026, "is_completed": False},
-    {"term": "Spring", "year": 2027, "is_completed": False},
-    {"term": "Fall",   "year": 2027, "is_completed": False},
-    {"term": "Spring", "year": 2028, "is_completed": False},
-]
+
+def _current_academic_semester() -> tuple[str, int]:
+    today = _date.today()
+    # Fall semester begins in August; June–July are between Spring and Fall
+    if today.month >= 8:
+        return "Fall", today.year
+    return "Spring", today.year
+
+
+def _generate_semester_list(start_term: str, start_year: int, count: int = 8) -> list[dict]:
+    """Generate `count` Fall/Spring semesters, marking past/current ones completed."""
+    ORDER = {"Spring": 0, "Summer": 0.5, "Fall": 1}
+    cur_term, cur_year = _current_academic_semester()
+
+    sems, term, year = [], start_term, start_year
+    for _ in range(count):
+        is_past = year < cur_year or (year == cur_year and ORDER.get(term, 0) <= ORDER[cur_term])
+        sems.append({"term": term, "year": year, "is_completed": is_past})
+        # Summer → Fall same year; Spring → Fall same year; Fall → Spring next year
+        term, year = ("Fall", year) if term in ("Spring", "Summer") else ("Spring", year + 1)
+    return sems
 
 
 class PlannedCourse(BaseModel):
@@ -37,43 +49,72 @@ class APCreditCourse(BaseModel):
     credits: float
 
 
+class NewSemester(BaseModel):
+    term: str   # "Fall", "Spring", or "Summer"
+    year: int
+
+
+class GeneratePlan(BaseModel):
+    start_term: str
+    start_year: int
+    count: int = 8
+
+
 @router.post("/init")
 def init_semesters(current_user_id: str = Depends(get_current_user)):
     """Create default semesters for a new user if they have none yet."""
-    db = get_db()
-    existing = db.table("semesters").select("id").eq("user_id", current_user_id).execute().data
-    if existing:
-        return {"status": "already_initialized", "count": len(existing)}
-    rows = [{**s, "user_id": current_user_id} for s in DEFAULT_SEMESTERS]
-    db.table("semesters").insert(rows).execute()
-    return {"status": "initialized", "count": len(rows)}
+    try:
+        db = get_db()
+        existing = db.table("semesters").select("id").eq("user_id", current_user_id).execute().data
+        if existing:
+            return {"status": "already_initialized", "count": len(existing)}
+        cur_term, cur_year = _current_academic_semester()
+        start_year = cur_year - 2
+        sems = _generate_semester_list("Fall", start_year, count=8)
+        rows = [{**s, "user_id": current_user_id} for s in sems]
+        db.table("semesters").insert(rows).execute()
+        return {"status": "initialized", "count": len(rows)}
+    except Exception:
+        return {"status": "unavailable", "count": 0}
 
 
 @router.get("/semesters")
 def get_semesters(current_user_id: str = Depends(get_current_user)):
-    db = get_db()
-    return db.table("semesters").select("*").eq("user_id", current_user_id).order("id").execute().data
+    try:
+        db = get_db()
+        return db.table("semesters").select("*").eq("user_id", current_user_id).order("id").execute().data
+    except Exception:
+        return []
 
 
 @router.get("/")
 def get_planned_courses(current_user_id: str = Depends(get_current_user)):
-    db = get_db()
-    return db.table("user_courses").select(
-        "*, semesters(term, year)"
-    ).eq("user_id", current_user_id).eq("is_planned", True).execute().data
+    try:
+        db = get_db()
+        return db.table("user_courses").select(
+            "*, semesters(term, year)"
+        ).eq("user_id", current_user_id).eq("is_planned", True).execute().data
+    except Exception:
+        return []
 
 
 @router.get("/all")
 def get_all_user_courses(current_user_id: str = Depends(get_current_user)):
-    db = get_db()
-    return db.table("user_courses").select(
-        "*, semesters(term, year)"
-    ).eq("user_id", current_user_id).order("semester_id").execute().data
+    try:
+        db = get_db()
+        return db.table("user_courses").select(
+            "*, semesters(term, year)"
+        ).eq("user_id", current_user_id).order("semester_id").execute().data
+    except Exception:
+        return []
 
 
 @router.post("/")
 def add_planned_course(course: PlannedCourse, current_user_id: str = Depends(get_current_user)):
     db = get_db()
+    target = db.table("semesters").select("id").eq("id", course.semester_id).eq("user_id", current_user_id).execute().data
+    if not target:
+        raise HTTPException(status_code=404, detail="Semester not found")
     result = db.table("user_courses").insert({
         **course.model_dump(),
         "is_planned": True,
@@ -105,6 +146,65 @@ def remove_ap_credit(course_id: int, current_user_id: str = Depends(get_current_
     return {"deleted": course_id}
 
 
+@router.post("/semesters/generate")
+def generate_plan(body: GeneratePlan, current_user_id: str = Depends(get_current_user)):
+    """Wipe all planned (non-completed) semesters and regenerate from a start point."""
+    if body.start_term not in ("Fall", "Spring"):
+        raise HTTPException(status_code=400, detail="start_term must be Fall or Spring")
+    db = get_db()
+
+    # Delete planned semesters (completed ones are locked — they came from transcripts)
+    planned = db.table("semesters").select("id").eq("user_id", current_user_id).eq("is_completed", False).execute().data
+    for row in planned:
+        db.table("user_courses").delete().eq("semester_id", row["id"]).eq("user_id", current_user_id).execute()
+        db.table("semesters").delete().eq("id", row["id"]).execute()
+
+    existing_keys = {
+        (s["term"], s["year"])
+        for s in db.table("semesters").select("term,year").eq("user_id", current_user_id).execute().data
+    }
+
+    new_sems = [
+        {**s, "user_id": current_user_id}
+        for s in _generate_semester_list(body.start_term, body.start_year, body.count)
+        if (s["term"], s["year"]) not in existing_keys
+    ]
+    if new_sems:
+        db.table("semesters").insert(new_sems).execute()
+
+    return db.table("semesters").select("*").eq("user_id", current_user_id).order("id").execute().data
+
+
+@router.post("/semesters")
+def add_semester(sem: NewSemester, current_user_id: str = Depends(get_current_user)):
+    if sem.term not in ("Fall", "Spring", "Summer"):
+        raise HTTPException(status_code=400, detail="term must be Fall, Spring, or Summer")
+    db = get_db()
+    existing = db.table("semesters").select("id").eq("user_id", current_user_id).eq("term", sem.term).eq("year", sem.year).execute().data
+    if existing:
+        raise HTTPException(status_code=409, detail="Semester already exists")
+    result = db.table("semesters").insert({
+        "term": sem.term,
+        "year": sem.year,
+        "is_completed": False,
+        "user_id": current_user_id,
+    }).execute()
+    return result.data[0]
+
+
+@router.delete("/semesters/{sem_id}")
+def delete_semester(sem_id: int, current_user_id: str = Depends(get_current_user)):
+    db = get_db()
+    rows = db.table("semesters").select("*").eq("id", sem_id).eq("user_id", current_user_id).execute().data
+    if not rows:
+        raise HTTPException(status_code=404, detail="Semester not found")
+    if rows[0]["is_completed"]:
+        raise HTTPException(status_code=400, detail="Cannot delete a completed semester")
+    db.table("user_courses").delete().eq("semester_id", sem_id).eq("user_id", current_user_id).execute()
+    db.table("semesters").delete().eq("id", sem_id).execute()
+    return {"deleted": sem_id}
+
+
 @router.delete("/{course_id}")
 def remove_planned_course(course_id: int, current_user_id: str = Depends(get_current_user)):
     db = get_db()
@@ -128,9 +228,14 @@ def set_course_grade(course_id: int, body: GradeUpdate, current_user_id: str = D
 @router.patch("/{course_id}/move")
 def move_course(course_id: int, semester_id: int, current_user_id: str = Depends(get_current_user)):
     db = get_db()
+    target = db.table("semesters").select("id").eq("id", semester_id).eq("user_id", current_user_id).execute().data
+    if not target:
+        raise HTTPException(status_code=404, detail="Semester not found")
     result = db.table("user_courses").update(
         {"semester_id": semester_id}
     ).eq("id", course_id).eq("user_id", current_user_id).execute()
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Course not found")
     return result.data[0]
 
 
@@ -147,6 +252,18 @@ GRADE_POINTS_MAP = {
 }
 
 
+def _detect_student_prefix(ws) -> str:
+    """Scan the worksheet to find the student's last name prefix (e.g. 'Phan,')."""
+    KNOWN_HEADERS = {"Academic Period", "Transfer Credit from Exams", "Subject", "Course"}
+    for row in ws.iter_rows(values_only=True, max_row=300):
+        a = row[0] if row else None
+        if isinstance(a, str) and "," in a:
+            last_name = a.split(",")[0].strip()
+            if last_name and last_name not in KNOWN_HEADERS and not last_name[0].isdigit():
+                return last_name + ","
+    return ""
+
+
 def _parse_transcript_xlsx(data: bytes) -> dict:
     """
     Parse the WashU 'View My Academic Record' xlsx export.
@@ -157,7 +274,7 @@ def _parse_transcript_xlsx(data: bytes) -> dict:
     wb = load_workbook(filename=BytesIO(data), data_only=True)
     ws = wb.active
 
-    STUDENT_PREFIX = "Phan,"   # col-A prefix that marks actual course rows
+    student_prefix = _detect_student_prefix(ws)
 
     semesters: list[dict] = []
     transfer_credits: list[dict] = []
@@ -180,7 +297,7 @@ def _parse_transcript_xlsx(data: bytes) -> dict:
             continue
 
         # ── skip non-course rows ─────────────────────────────────────────
-        if not isinstance(a, str) or not a.startswith("Phan,"):
+        if not isinstance(a, str) or (student_prefix and not a.startswith(student_prefix)):
             continue
 
         # ── parse course code + name from col B ──────────────────────────
@@ -236,7 +353,10 @@ def upload_transcript(
         raise HTTPException(status_code=400, detail="Only .xlsx files are supported")
 
     raw = file.file.read()
-    parsed = _parse_transcript_xlsx(raw)
+    try:
+        parsed = _parse_transcript_xlsx(raw)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Could not parse transcript: {e}")
 
     db = get_db()
 
@@ -277,9 +397,13 @@ def upload_transcript(
                 "is_transfer": False,
             })
 
-    # 4. Mark semesters that appear in transcript as completed
+    # 4. Sync completion status: transcript semesters → completed, all others → not completed
+    transcript_keys = {(s["term"], s["year"]) for s in parsed["semesters"]}
     for sem_id in semesters_to_mark_complete:
         db.table("semesters").update({"is_completed": True}).eq("id", sem_id).execute()
+    for sem in existing_sems:
+        if (sem["term"], sem["year"]) not in transcript_keys:
+            db.table("semesters").update({"is_completed": False}).eq("id", sem["id"]).execute()
 
     # 5. Insert transfer / AP credits (no semester_id)
     for c in parsed["transfer_credits"]:

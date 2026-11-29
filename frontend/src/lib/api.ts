@@ -15,7 +15,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`
 
   const res = await fetch(`${BASE}${path}`, { ...options, headers })
-  if (!res.ok) throw new Error(`API ${res.status}: ${path}`)
+  if (!res.ok) {
+    let detail = ''
+    try { detail = (await res.json()).detail ?? '' } catch { /* not json */ }
+    throw new Error(detail || `API ${res.status}: ${path}`)
+  }
   return res.json()
 }
 
@@ -34,7 +38,7 @@ export const api = {
   },
   courses: {
     list: (department?: string) =>
-      request<Course[]>(`/api/courses${department ? `?department=${department}` : ''}`),
+      request<Course[]>(`/api/courses/${department ? `?department=${department}` : ''}`),
     add: (course: Omit<Course, 'id'>) =>
       request<Course>('/api/courses', { method: 'POST', ...json(course) }),
     delete: (code: string) =>
@@ -67,6 +71,15 @@ export const api = {
         { method: 'POST', body: form },
       )
     },
+    addSemester: (term: string, year: number) =>
+      request<Semester>('/api/planner/semesters', { method: 'POST', ...json({ term, year }) }),
+    removeSemester: (id: number) =>
+      request<void>(`/api/planner/semesters/${id}`, { method: 'DELETE' }),
+    generateSemesters: (startTerm: string, startYear: number, count = 8) =>
+      request<Semester[]>('/api/planner/semesters/generate', {
+        method: 'POST',
+        ...json({ start_term: startTerm, start_year: startYear, count }),
+      }),
   },
   admin: {
     me: () => request<{ role: string; can_use_ai: boolean; is_admin: boolean }>('/api/admin/me'),

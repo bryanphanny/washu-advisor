@@ -1,7 +1,5 @@
 'use client'
 
-import Link from 'next/link'
-import { useAuth } from '@/components/AuthProvider'
 import TranscriptUpload from '@/components/TranscriptUpload'
 
 interface NavBarProps {
@@ -9,8 +7,6 @@ interface NavBarProps {
 }
 
 export default function NavBar({ onTranscriptImported }: NavBarProps) {
-  const { user, isAdmin, signOut } = useAuth()
-
   return (
     <nav className="h-16 flex-shrink-0 flex items-center justify-between px-8 shadow-lg" style={{ backgroundColor: '#A51417' }}>
       <div className="flex items-center gap-4">
@@ -29,20 +25,7 @@ export default function NavBar({ onTranscriptImported }: NavBarProps) {
       </div>
 
       <div className="flex items-center gap-6">
-        {isAdmin && (
-          <Link href="/admin" className="text-white/80 hover:text-white text-base font-medium transition-colors">
-            Admin
-          </Link>
-        )}
         <TranscriptUpload onImported={onTranscriptImported} />
-        {user && (
-          <div className="flex items-center gap-4">
-            <span className="text-red-200 text-sm hidden sm:block truncate max-w-[200px]">{user.email}</span>
-            <button onClick={signOut} className="text-white/70 hover:text-white text-sm font-medium transition-colors">
-              Sign out
-            </button>
-          </div>
-        )}
       </div>
     </nav>
   )

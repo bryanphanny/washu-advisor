@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from app.api.deps import get_current_user, require_admin
+from app.api.deps import get_current_user, require_admin, GUEST_USER_ID
 from app.database import get_db
 
 router = APIRouter()
@@ -12,12 +12,17 @@ class AIAccessUpdate(BaseModel):
 
 @router.get("/me")
 def get_my_permissions(current_user_id: str = Depends(get_current_user)):
-    db = get_db()
-    result = db.table("user_permissions").select("role, can_use_ai").eq("user_id", current_user_id).execute()
-    if not result.data:
+    if current_user_id == GUEST_USER_ID:
+        return {"role": "user", "can_use_ai": True, "is_admin": False}
+    try:
+        db = get_db()
+        result = db.table("user_permissions").select("role, can_use_ai").eq("user_id", current_user_id).execute()
+        if not result.data:
+            return {"role": "user", "can_use_ai": False, "is_admin": False}
+        p = result.data[0]
+        return {"role": p["role"], "can_use_ai": p["can_use_ai"], "is_admin": p["role"] == "admin"}
+    except Exception:
         return {"role": "user", "can_use_ai": False, "is_admin": False}
-    p = result.data[0]
-    return {"role": p["role"], "can_use_ai": p["can_use_ai"], "is_admin": p["role"] == "admin"}
 
 
 @router.get("/users")

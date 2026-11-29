@@ -109,8 +109,8 @@ export default function Chat() {
         }`}
       >
         <div
-          className="pointer-events-auto w-full max-w-2xl mx-4 flex flex-col rounded-2xl shadow-2xl overflow-hidden bg-white"
-          style={{ height: '80vh', maxHeight: '740px' }}
+          className={`w-full max-w-4xl mx-4 flex flex-col rounded-2xl shadow-2xl overflow-hidden bg-white ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
+          style={{ height: '88vh', maxHeight: '900px' }}
           onClick={e => e.stopPropagation()}
         >
           {/* Header */}
