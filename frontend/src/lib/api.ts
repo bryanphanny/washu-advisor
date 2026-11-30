@@ -1,4 +1,4 @@
-import type { AuditCategory, Course, Semester, UserCourse, UserPermission } from './types'
+import type { AuditCategory, Course, Semester, UserCourse } from './types'
 
 const BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -80,16 +80,5 @@ export const api = {
         method: 'POST',
         ...json({ start_term: startTerm, start_year: startYear, count }),
       }),
-  },
-  admin: {
-    me: () => request<{ role: string; can_use_ai: boolean; is_admin: boolean }>('/api/admin/me'),
-    users: () => request<UserPermission[]>('/api/admin/users'),
-    setAIAccess: (userId: string, canUseAI: boolean) =>
-      request<UserPermission>(`/api/admin/users/${userId}/ai-access`, {
-        method: 'PATCH',
-        ...json({ can_use_ai: canUseAI }),
-      }),
-    claimData: () =>
-      request<{ semesters_claimed: number; user_courses_claimed: number }>('/api/admin/claim-existing-data', { method: 'POST' }),
   },
 }

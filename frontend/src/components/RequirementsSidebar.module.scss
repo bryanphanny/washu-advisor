@@ -1,0 +1,32 @@
+@use '../styles/mixins' as m;
+
+.sidebar {
+  width: 420px;
+
+  @include m.tablet-down {
+    width: 100%;
+    border-right: none;
+  }
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cardWrap {
+  animation: cardIn 0.35s ease both;
+
+  // Stagger the first several cards; later ones just fade in together.
+  @for $i from 1 through 8 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{$i * 0.04}s;
+    }
+  }
+}

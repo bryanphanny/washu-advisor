@@ -1,0 +1,16 @@
+@use 'variables' as v;
+
+// Phones and small screens.
+@mixin mobile {
+  @media (max-width: v.$bp-mobile) {
+    @content;
+  }
+}
+
+// Phones + tablets/narrow laptops — the point where the 3-pane desktop
+// layout stops fitting and panes collapse into tabs.
+@mixin tablet-down {
+  @media (max-width: v.$bp-tablet) {
+    @content;
+  }
+}

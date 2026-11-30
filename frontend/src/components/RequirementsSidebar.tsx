@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import type { AuditCategory } from '@/lib/types'
+import styles from './RequirementsSidebar.module.scss'
 
 interface Props {
   audit: AuditCategory[]
@@ -118,7 +119,7 @@ export default function RequirementsSidebar({ audit, currentGPA }: Props) {
   const totalComplete = audit.filter(a => a.is_complete).length
 
   return (
-    <aside className="flex-shrink-0 flex flex-col border-r border-gray-200 bg-gray-50 overflow-hidden" style={{ width: '420px' }}>
+    <aside className={`flex-shrink-0 flex flex-col border-r border-gray-200 bg-gray-50 overflow-hidden ${styles.sidebar}`}>
       <div className="px-5 py-4 border-b border-gray-200 bg-white">
         <div className="text-lg font-bold text-gray-900">Degree Progress</div>
         <div className="flex justify-between text-sm text-gray-500 mt-1">
@@ -131,13 +132,21 @@ export default function RequirementsSidebar({ audit, currentGPA }: Props) {
         <div>
           <div className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">CS Major</div>
           <div className="space-y-2.5">
-            {csMajor.map(cat => <CategoryCard key={cat.category} cat={cat} />)}
+            {csMajor.map(cat => (
+              <div key={cat.category} className={styles.cardWrap}>
+                <CategoryCard cat={cat} />
+              </div>
+            ))}
           </div>
         </div>
         <div>
           <div className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">Finance Minor</div>
           <div className="space-y-2.5">
-            {finance.map(cat => <CategoryCard key={cat.category} cat={cat} />)}
+            {finance.map(cat => (
+              <div key={cat.category} className={styles.cardWrap}>
+                <CategoryCard cat={cat} />
+              </div>
+            ))}
           </div>
         </div>
       </div>

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useDroppable, useDraggable } from '@dnd-kit/core'
 import type { Semester, UserCourse } from '@/lib/types'
+import styles from './SemesterGrid.module.scss'
 
 const GRADES: { label: string; points: number }[] = [
   { label: 'A+', points: 4.0 },
@@ -180,7 +181,7 @@ function APCreditColumn({ apCourses, onAddAP, onRemoveAP }: APCreditColumnProps)
   }
 
   return (
-    <div className="flex-shrink-0 flex flex-col" style={{ width: '220px' }}>
+    <div className={`flex-shrink-0 flex flex-col ${styles.apColumn}`} style={{ width: '220px' }}>
       <div className="mb-3">
         <div className="text-base font-bold text-gray-800">AP / Transfer</div>
         <div className="flex items-center gap-2.5 mt-1.5">
@@ -531,12 +532,12 @@ export default function SemesterGrid({ semesters, userCourses, onRemovePlanned, 
           onClose={() => setConfiguringPlan(false)}
         />
       )}
-      <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
+      <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between flex-wrap gap-3 flex-shrink-0">
         <div>
           <h1 className="text-lg font-bold text-gray-900">Semester Planner</h1>
           <p className="text-sm text-gray-400 mt-0.5">Drag courses from the catalog · click grade to set expected</p>
         </div>
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-8 flex-wrap">
           <div className="text-center">
             <div className="text-sm text-gray-400 font-medium">Current GPA</div>
             <div className="font-bold text-xl text-gray-900">{currentGPA.toFixed(2)}</div>
@@ -563,7 +564,7 @@ export default function SemesterGrid({ semesters, userCourses, onRemovePlanned, 
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
-        <div className="flex gap-5">
+        <div className={`flex gap-5 ${styles.layout}`}>
           {/* AP / Transfer Credits column */}
           <APCreditColumn
             apCourses={apCourses}
@@ -572,11 +573,11 @@ export default function SemesterGrid({ semesters, userCourses, onRemovePlanned, 
           />
 
           {/* Vertical divider */}
-          <div className="flex-shrink-0 w-px bg-gray-200 self-stretch" />
+          <div className={`flex-shrink-0 w-px bg-gray-200 self-stretch ${styles.divider}`} />
 
           {/* Semester grid */}
           <div className="flex-1 min-w-0 flex flex-col gap-5">
-            <div className="grid grid-cols-2 gap-5">
+            <div className={`grid grid-cols-2 gap-5 ${styles.grid}`}>
               {semesters.map(s => (
                 <SemesterColumn
                   key={s.id}

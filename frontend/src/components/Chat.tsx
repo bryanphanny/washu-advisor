@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/components/AuthProvider'
 import type { ChatMessage } from '@/lib/types'
+import styles from './Chat.module.scss'
 
 function BotAvatar() {
   return (
@@ -84,7 +85,7 @@ export default function Chat() {
       {/* Floating trigger button */}
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full shadow-xl flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+        className={`fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full shadow-xl flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${isOpen ? '' : styles.fab}`}
         style={{ backgroundColor: '#A51417' }}
         aria-label="Open AI Advisor"
         title="AI Academic Advisor"
@@ -109,7 +110,7 @@ export default function Chat() {
         }`}
       >
         <div
-          className={`w-full max-w-4xl mx-4 flex flex-col rounded-2xl shadow-2xl overflow-hidden bg-white ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
+          className={`w-full max-w-4xl mx-4 flex flex-col rounded-2xl shadow-2xl overflow-hidden bg-white ${styles.modalWindow} ${isOpen ? `pointer-events-auto ${styles.popIn}` : 'pointer-events-none'}`}
           style={{ height: '88vh', maxHeight: '900px' }}
           onClick={e => e.stopPropagation()}
         >
@@ -174,7 +175,7 @@ export default function Chat() {
                 )}
 
                 {messages.map((msg, i) => (
-                  <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div key={i} className={`flex ${styles.messageIn} ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                     {msg.role === 'assistant' && <BotAvatar />}
                     <div
                       className={`max-w-[78%] text-sm rounded-2xl px-4 py-3 leading-relaxed whitespace-pre-wrap ${
@@ -191,7 +192,7 @@ export default function Chat() {
 
                 {/* Streaming message */}
                 {streamingText !== null && (
-                  <div className="flex justify-start">
+                  <div className={`flex justify-start ${styles.messageIn}`}>
                     <BotAvatar />
                     <div className="max-w-[78%] text-sm rounded-2xl rounded-bl-sm px-4 py-3 leading-relaxed whitespace-pre-wrap bg-gray-100 text-gray-800">
                       {streamingText}

@@ -1,0 +1,49 @@
+@use '../styles/mixins' as m;
+
+.body {
+  @include m.tablet-down {
+    flex-direction: column;
+  }
+}
+
+.tabBar {
+  display: none;
+
+  @include m.tablet-down {
+    display: flex;
+    flex-shrink: 0;
+  }
+}
+
+// display: contents means this wrapper is invisible to the flex layout at
+// desktop widths — RequirementsSidebar/SemesterGrid/CourseCatalog lay out
+// exactly as if it weren't there. Below the tablet breakpoint it becomes a
+// real box so we can show/hide one pane at a time.
+.pane {
+  display: contents;
+
+  @include m.tablet-down {
+    display: none;
+  }
+}
+
+@keyframes paneIn {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.paneActive {
+  @include m.tablet-down {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    animation: paneIn 0.25s ease;
+  }
+}

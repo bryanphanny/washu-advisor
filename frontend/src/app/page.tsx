@@ -9,8 +9,12 @@ import CourseCatalog from '@/components/CourseCatalog'
 import Chat from '@/components/Chat'
 import { api } from '@/lib/api'
 import type { AuditCategory, UserCourse, Course, Semester } from '@/lib/types'
+import styles from './page.module.scss'
+
+type MobilePane = 'requirements' | 'planner' | 'catalog'
 
 export default function Page() {
+  const [mobilePane, setMobilePane] = useState<MobilePane>('planner')
   const [audit, setAudit] = useState<AuditCategory[]>([])
   const [userCourses, setUserCourses] = useState<UserCourse[]>([])
   const [catalog, setCatalog] = useState<Course[]>([])
@@ -201,23 +205,50 @@ export default function Page() {
     >
       <div className="flex flex-col h-full">
         <NavBar onTranscriptImported={loadAll} />
-        <div className="flex flex-1 overflow-hidden">
-          <RequirementsSidebar audit={audit} currentGPA={computeGPA(userCourses, false) ?? 0} />
-          <SemesterGrid
-            semesters={semesters}
-            userCourses={userCourses}
-            onRemovePlanned={handleRemovePlanned}
-            onSetGrade={handleSetGrade}
-            onAddAP={handleAddAP}
-            onRemoveAP={handleRemoveAP}
-            onAddSemester={handleAddSemester}
-            onRemoveSemester={handleRemoveSemester}
-            onGenerateSemesters={handleGenerateSemesters}
-            currentGPA={computeGPA(userCourses, false) ?? 0}
-            projectedGPA={computeGPA(userCourses, true)}
-            totalCredits={computeTotalCredits(userCourses)}
-          />
-          <CourseCatalog catalog={catalog} plannedCodes={plannedCodes} />
+
+        <div className={styles.tabBar}>
+          {([
+            { key: 'requirements', label: 'Requirements' },
+            { key: 'planner', label: 'Planner' },
+            { key: 'catalog', label: 'Catalog' },
+          ] as { key: MobilePane; label: string }[]).map(tab => (
+            <button
+              key={tab.key}
+              onClick={() => setMobilePane(tab.key)}
+              className={`flex-1 text-sm font-semibold py-3 border-b-2 transition-colors ${
+                mobilePane === tab.key
+                  ? 'text-[#A51417] border-[#A51417]'
+                  : 'text-gray-400 border-transparent'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className={`flex flex-1 overflow-hidden ${styles.body}`}>
+          <div className={`${styles.pane} ${mobilePane === 'requirements' ? styles.paneActive : ''}`}>
+            <RequirementsSidebar audit={audit} currentGPA={computeGPA(userCourses, false) ?? 0} />
+          </div>
+          <div className={`${styles.pane} ${mobilePane === 'planner' ? styles.paneActive : ''}`}>
+            <SemesterGrid
+              semesters={semesters}
+              userCourses={userCourses}
+              onRemovePlanned={handleRemovePlanned}
+              onSetGrade={handleSetGrade}
+              onAddAP={handleAddAP}
+              onRemoveAP={handleRemoveAP}
+              onAddSemester={handleAddSemester}
+              onRemoveSemester={handleRemoveSemester}
+              onGenerateSemesters={handleGenerateSemesters}
+              currentGPA={computeGPA(userCourses, false) ?? 0}
+              projectedGPA={computeGPA(userCourses, true)}
+              totalCredits={computeTotalCredits(userCourses)}
+            />
+          </div>
+          <div className={`${styles.pane} ${mobilePane === 'catalog' ? styles.paneActive : ''}`}>
+            <CourseCatalog catalog={catalog} plannedCodes={plannedCodes} />
+          </div>
         </div>
       </div>
 

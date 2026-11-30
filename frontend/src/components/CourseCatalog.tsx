@@ -3,6 +3,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Course } from '@/lib/types'
+import styles from './CourseCatalog.module.scss'
 
 interface DraggableCourseProps {
   course: Course
@@ -23,7 +24,7 @@ function DraggableCourse({ course, isPlanned }: DraggableCourseProps) {
     <div
       ref={setNodeRef}
       style={style}
-      className={`border rounded-xl px-4 py-3 cursor-grab active:cursor-grabbing transition-colors select-none ${
+      className={`border rounded-xl px-4 py-3 cursor-grab active:cursor-grabbing transition-colors select-none ${styles.courseCard} ${
         isDragging
           ? 'opacity-40'
           : isPlanned
@@ -88,7 +89,7 @@ export default function CourseCatalog({ catalog, plannedCodes }: Props) {
   })
 
   return (
-    <aside className="flex-shrink-0 flex flex-col border-l border-gray-200 bg-gray-50 overflow-hidden" style={{ width: '400px' }}>
+    <aside className={`flex-shrink-0 flex flex-col border-l border-gray-200 bg-gray-50 overflow-hidden ${styles.catalog}`}>
       <div className="px-5 py-4 border-b border-gray-200 bg-white">
         <div className="text-lg font-bold text-gray-900 mb-3">Course Catalog</div>
 

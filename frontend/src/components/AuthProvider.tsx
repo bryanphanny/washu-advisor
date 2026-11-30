@@ -9,7 +9,6 @@ setAuthToken('guest-token')
 
 interface AuthContextType {
   canUseAI: boolean
-  isAdmin: boolean
   isGuest: boolean
   signOut: () => void
 }
@@ -18,7 +17,6 @@ const AuthContext = createContext<AuthContextType | null>(null)
 
 const VALUE: AuthContextType = {
   canUseAI: true,
-  isAdmin: false,
   isGuest: true,
   signOut: () => {},
 }

@@ -1,0 +1,26 @@
+@use '../styles/mixins' as m;
+
+.layout {
+  @include m.mobile {
+    flex-direction: column;
+  }
+}
+
+.divider {
+  @include m.mobile {
+    width: 100%;
+    height: 1px;
+  }
+}
+
+.apColumn {
+  @include m.mobile {
+    width: 100% !important;
+  }
+}
+
+.grid {
+  @include m.mobile {
+    grid-template-columns: 1fr;
+  }
+}

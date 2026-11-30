@@ -1,0 +1,31 @@
+@use '../styles/mixins' as m;
+
+.catalog {
+  width: 400px;
+
+  @include m.tablet-down {
+    width: 100%;
+    border-left: none;
+  }
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.courseCard {
+  animation: cardIn 0.3s ease both;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+  }
+}
