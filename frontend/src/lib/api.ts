@@ -1,6 +1,8 @@
 import type { AuditCategory, Course, Semester, UserCourse } from './types'
 
-const BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+// `??` (not `||`) so an intentionally empty string — same-origin requests
+// through a reverse proxy in production — isn't overridden by the fallback.
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
 let _authToken: string | null = null
 

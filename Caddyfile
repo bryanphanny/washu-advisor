@@ -1,0 +1,13 @@
+# {$DOMAIN} picks up the DOMAIN env var passed to the caddy service.
+# - Set to a real domain (DNS A record pointed at the EC2 instance) and Caddy
+#   automatically provisions + renews a Let's Encrypt TLS certificate.
+# - Left as "localhost" (the default), Caddy just serves plain HTTP — fine
+#   for testing against an IP address before a domain is wired up.
+{$DOMAIN:localhost} {
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
