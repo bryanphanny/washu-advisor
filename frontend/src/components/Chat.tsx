@@ -160,7 +160,7 @@ export default function Chat() {
                         "What requirements do I still need?",
                         "Which electives should I take?",
                         "Am I on track to graduate?",
-                        "What courses count toward Finance Minor?",
+                        "Which stats course satisfies my math requirement?",
                       ].map(q => (
                         <button
                           key={q}

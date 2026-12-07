@@ -80,30 +80,6 @@ CSE = [
     ("CSE 4975",  "Undergraduate Honors Thesis",                           3.0),
 ]
 
-# ── Finance / Accounting / Management ───────────────────────────────────────
-FIN = [
-    ("ACCT 2610", "Principles of Financial Accounting",           3.0,  "ACCT"),
-    ("ACCT 2620", "Managerial Accounting",                        3.0,  "ACCT"),
-    ("FIN 3150",  "Capital Markets and Financial Management",     3.0,  "FIN"),
-    ("FIN 3175",  "Banking and Financial Institutions",           3.0,  "FIN"),
-    ("FIN 4010",  "Advanced Valuation",                           1.5,  "FIN"),
-    ("FIN 4023",  "Venture Capital Methods",                      1.5,  "FIN"),
-    ("FIN 4024",  "Venture Capital Practice",                     1.5,  "FIN"),
-    ("FIN 4025",  "Private Equity Methods",                       1.5,  "FIN"),
-    ("FIN 4026",  "Private Equity Practice",                      1.5,  "FIN"),
-    ("FIN 4232",  "Mergers and Acquisitions",                     1.5,  "FIN"),
-    ("FIN 4280",  "Investment Praxis",                            3.0,  "FIN"),
-    ("FIN 4370",  "Advanced Derivative Securities",               3.0,  "FIN"),
-    ("FIN 4400",  "Real Estate Finance",                          1.5,  "FIN"),
-    ("FIN 4410",  "Investments",                                  3.0,  "FIN"),
-    ("FIN 4430",  "International Finance",                        3.0,  "FIN"),
-    ("FIN 4480",  "Advanced Financial Management",                3.0,  "FIN"),
-    ("FIN 4506",  "Financial Technology: Methods and Practice",   3.0,  "FIN"),
-    ("FIN 4510",  "Options, Futures and Derivative Securities",   3.0,  "FIN"),
-    ("FIN 4601",  "Research Methods in Finance",                  3.0,  "FIN"),
-    ("MGT 4101",  "Business Strategy Capstone",                   3.0,  "MGT"),
-]
-
 # ── Mathematics ─────────────────────────────────────────────────────────────
 MATH = [
     ("MATH 131",  "Calculus I",                                   3.0,  "MATH"),
@@ -120,6 +96,7 @@ MATH = [
     ("SDS 2200",  "Elementary Probability and Statistics",        3.0,  "SDS"),
     ("SDS 3020",  "Applied Statistics",                           3.0,  "SDS"),
     ("SDS 4070",  "Regression and Applied Time Series",           3.0,  "SDS"),
+    ("SDS 5212",  "Statistics for Data Science I",                3.0,  "SDS"),
 ]
 
 # ── Natural Sciences ─────────────────────────────────────────────────────────
@@ -191,8 +168,6 @@ def build_rows() -> list[dict]:
     rows = []
     for code, name, credits in CSE:
         rows.append({"code": code, "name": name, "credits": credits, "department": "CSE"})
-    for code, name, credits, dept in FIN:
-        rows.append({"code": code, "name": name, "credits": credits, "department": dept})
     for code, name, credits, dept in MATH:
         rows.append({"code": code, "name": name, "credits": credits, "department": dept})
     for code, name, credits, dept in SCIENCE:

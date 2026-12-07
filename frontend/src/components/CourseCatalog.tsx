@@ -48,8 +48,8 @@ function DraggableCourse({ course, isPlanned }: DraggableCourseProps) {
   )
 }
 
-// Quick-access buttons tailored to CS + Finance Minor
-const QUICK_DEPTS = ['CSE', 'MATH', 'FIN', 'ACCT']
+// Quick-access buttons tailored to the CS major
+const QUICK_DEPTS = ['CSE', 'MATH', 'SDS']
 
 interface Props {
   catalog: Course[]

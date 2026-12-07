@@ -78,6 +78,21 @@ def init_semesters(current_user_id: str = Depends(get_current_user)):
         return {"status": "unavailable", "count": 0}
 
 
+@router.post("/reset")
+def reset_planner(current_user_id: str = Depends(get_current_user)):
+    """Wipe all courses and semesters for this user, then recreate the default plan."""
+    db = get_db()
+    db.table("user_courses").delete().eq("user_id", current_user_id).execute()
+    db.table("semesters").delete().eq("user_id", current_user_id).execute()
+
+    cur_term, cur_year = _current_academic_semester()
+    start_year = cur_year - 2
+    sems = _generate_semester_list("Fall", start_year, count=8)
+    rows = [{**s, "user_id": current_user_id} for s in sems]
+    db.table("semesters").insert(rows).execute()
+    return {"status": "reset", "count": len(rows)}
+
+
 @router.get("/semesters")
 def get_semesters(current_user_id: str = Depends(get_current_user)):
     try:

@@ -115,7 +115,6 @@ function CategoryCard({ cat }: { cat: AuditCategory }) {
 
 export default function RequirementsSidebar({ audit, currentGPA }: Props) {
   const csMajor = audit.filter(a => a.program === 'CS_MAJOR')
-  const finance  = audit.filter(a => a.program === 'FINANCE_MINOR')
   const totalComplete = audit.filter(a => a.is_complete).length
 
   return (
@@ -133,16 +132,6 @@ export default function RequirementsSidebar({ audit, currentGPA }: Props) {
           <div className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">CS Major</div>
           <div className="space-y-2.5">
             {csMajor.map(cat => (
-              <div key={cat.category} className={styles.cardWrap}>
-                <CategoryCard cat={cat} />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div>
-          <div className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">Finance Minor</div>
-          <div className="space-y-2.5">
-            {finance.map(cat => (
               <div key={cat.category} className={styles.cardWrap}>
                 <CategoryCard cat={cat} />
               </div>

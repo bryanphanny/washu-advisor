@@ -1,3 +1,4 @@
+import base64
 import os
 import time
 
@@ -121,6 +122,32 @@ class ChatMessage(BaseModel):
     history: list[dict] = []
 
 
+def _decode_history(history: list[dict]) -> list[dict]:
+    """thought_signature arrives from the client as base64 text; Gemini needs raw bytes."""
+    decoded = []
+    for item in history:
+        parts = []
+        for part in item.get("parts", []):
+            if isinstance(part.get("thought_signature"), str):
+                part = {**part, "thought_signature": base64.b64decode(part["thought_signature"])}
+            parts.append(part)
+        decoded.append({**item, "parts": parts})
+    return decoded
+
+
+def _encode_history(contents: list[dict]) -> list[dict]:
+    """thought_signature is raw bytes internally; base64-encode it so the response is valid JSON."""
+    encoded = []
+    for item in contents:
+        parts = []
+        for part in item.get("parts", []):
+            if isinstance(part.get("thought_signature"), bytes):
+                part = {**part, "thought_signature": base64.b64encode(part["thought_signature"]).decode("ascii")}
+            parts.append(part)
+        encoded.append({**item, "parts": parts})
+    return encoded
+
+
 MAX_TOOL_ROUNDS = 10
 
 
@@ -138,9 +165,12 @@ def chat(body: ChatMessage, current_user_id: str = Depends(get_current_user)):
         system_instruction=_BASE_SYSTEM,
         tools=_TOOLS,
         max_output_tokens=8192,
+        # Gemini requires this opt-in when mixing custom function-calling tools
+        # with a built-in tool (google_search) in the same request.
+        tool_config=types.ToolConfig(include_server_side_tool_invocations=True),
     )
 
-    contents = list(body.history) + [{"role": "user", "parts": [{"text": body.message}]}]
+    contents = _decode_history(body.history) + [{"role": "user", "parts": [{"text": body.message}]}]
 
     for _ in range(MAX_TOOL_ROUNDS):
         response = _generate_with_retry(client, contents, config)
@@ -151,14 +181,19 @@ def chat(body: ChatMessage, current_user_id: str = Depends(get_current_user)):
         if not function_calls:
             reply = "".join(p.text for p in parts if p.text)
             contents.append({"role": "model", "parts": [{"text": reply}]})
-            return {"reply": reply, "history": contents}
+            return {"reply": reply, "history": _encode_history(contents)}
 
         model_parts = []
         for p in parts:
             if p.function_call is not None:
-                model_parts.append({
+                part = {
                     "function_call": {"name": p.function_call.name, "args": dict(p.function_call.args or {})}
-                })
+                }
+                # Gemini requires echoing the thought_signature back on subsequent
+                # turns for multi-round function calling to work correctly.
+                if p.thought_signature is not None:
+                    part["thought_signature"] = p.thought_signature
+                model_parts.append(part)
             elif p.text:
                 model_parts.append({"text": p.text})
         contents.append({"role": "model", "parts": model_parts})
@@ -174,4 +209,4 @@ def chat(body: ChatMessage, current_user_id: str = Depends(get_current_user)):
         ]
         contents.append({"role": "user", "parts": fn_parts})
 
-    return {"reply": "I reached the tool call limit. Please try a more specific question.", "history": contents}
+    return {"reply": "I reached the tool call limit. Please try a more specific question.", "history": _encode_history(contents)}

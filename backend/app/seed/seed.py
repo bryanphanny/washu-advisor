@@ -81,14 +81,10 @@ REQUIREMENT_CATEGORIES = [
     {"name": "Systems Elective",     "program": "CS_MAJOR", "credits_required": 3.0,  "notes": "Choose 1. C- or better."},
     {"name": "Methods Elective",     "program": "CS_MAJOR", "credits_required": 3.0,  "notes": "Choose 1. C- or better."},
     {"name": "Technical Electives",  "program": "CS_MAJOR", "credits_required": 15.0, "notes": "5 CSE courses. At least 2 must be 4000+. Up to 6 units from approved non-CSE courses."},
-    {"name": "Mathematics",          "program": "CS_MAJOR", "credits_required": 15.0, "notes": "All 5 math courses required."},
+    {"name": "Mathematics",          "program": "CS_MAJOR", "credits_required": 15.0, "notes": "Calc I, II, III, and Matrix Algebra required, plus 1 approved statistics course (ESE 3260, SDS 3020, or SDS 5212)."},
     {"name": "College Writing",      "program": "CS_MAJOR", "credits_required": 3.0,  "notes": "CWP 1500 or equivalent. CWP 118 satisfies this."},
-    {"name": "Technical Writing",    "program": "CS_MAJOR", "credits_required": 3.0,  "notes": "ENGR 3100 being removed — replaced by 3 additional humanities credits."},
     {"name": "Natural Sciences",     "program": "CS_MAJOR", "credits_required": 8.0,  "notes": "8 units of natural science electives. Already satisfied."},
     {"name": "Humanities & Social Sciences", "program": "CS_MAJOR", "credits_required": 18.0, "notes": "18 units. Already satisfied."},
-    # Finance Minor
-    {"name": "Finance Core",         "program": "FINANCE_MINOR", "credits_required": 12.0, "notes": "4 required courses."},
-    {"name": "Finance Elective",     "program": "FINANCE_MINOR", "credits_required": 3.0,  "notes": "Choose 1 from approved list."},
 ]
 
 # ---------------------------------------------------------------------------
@@ -129,14 +125,13 @@ MATH_REQUIREMENTS = [
     ("MATH 132",  "Calculus II",                            3.0),
     ("MATH 2130", "Calculus III",                           3.0),
     ("MATH 3300", "Matrix Algebra",                         3.0),
-    ("ESE 3260",  "Probability and Statistics",             3.0),
 ]
 
-FINANCE_CORE = [
-    ("ACCT 2610", "Principles of Financial Accounting",    3.0),
-    ("FIN 3150",  "Capital Markets and Financial Management", 3.0),
-    ("FIN 4410",  "Investments",                           3.0),
-    ("FIN 4480",  "Advanced Financial Management",         3.0),
+# Choose 1 — any of these satisfies the math department's stats/probability requirement.
+STATS_ELECTIVES = [
+    ("ESE 3260",  "Probability and Statistics",             3.0),
+    ("SDS 3020",  "Applied Statistics",                     3.0),
+    ("SDS 5212",  "Statistics for Data Science I",          3.0),
 ]
 
 # ---------------------------------------------------------------------------
@@ -213,47 +208,6 @@ CSE_COURSES = [
     ("CSE 4975",  "Undergraduate Honors Thesis",                           3.0),
 ]
 
-FINANCE_COURSES = [
-    # Required
-    ("ACCT 2610", "Principles of Financial Accounting",          3.0, "ACCT"),
-    ("FIN 3150",  "Capital Markets and Financial Management",    3.0, "FIN"),
-    ("FIN 4410",  "Investments",                                 3.0, "FIN"),
-    ("FIN 4480",  "Advanced Financial Management",               3.0, "FIN"),
-    # Electives
-    ("FIN 3175",  "Banking and Financial Institutions",          3.0, "FIN"),
-    ("FIN 4010",  "Advanced Valuation",                          1.5, "FIN"),
-    ("FIN 4023",  "Venture Capital Methods",                     1.5, "FIN"),
-    ("FIN 4024",  "Venture Capital Practice",                    1.5, "FIN"),
-    ("FIN 4025",  "Private Equity Methods",                      1.5, "FIN"),
-    ("FIN 4026",  "Private Equity Practice",                     1.5, "FIN"),
-    ("FIN 4232",  "Mergers and Acquisitions",                    1.5, "FIN"),
-    ("FIN 4280",  "Investment Praxis",                           3.0, "FIN"),
-    ("FIN 4370",  "Advanced Derivative Securities",              3.0, "FIN"),
-    ("FIN 4400",  "Real Estate Finance",                         1.5, "FIN"),
-    ("FIN 4430",  "International Finance",                       3.0, "FIN"),
-    ("FIN 4506",  "Financial Technology: Methods and Practice",  3.0, "FIN"),
-    ("FIN 4510",  "Options, Futures and Derivative Securities",  3.0, "FIN"),
-    ("FIN 4601",  "Research Methods in Finance",                 3.0, "FIN"),
-]
-
-FINANCE_ELECTIVES = [
-    ("FIN 3175",  "Banking and Financial Institutions",          3.0),
-    ("FIN 4010",  "Advanced Valuation",                          1.5),
-    ("FIN 4023",  "Venture Capital Methods",                     1.5),
-    ("FIN 4024",  "Venture Capital Practice",                    1.5),
-    ("FIN 4025",  "Private Equity Methods",                      1.5),
-    ("FIN 4026",  "Private Equity Practice",                     1.5),
-    ("FIN 4232",  "Mergers and Acquisitions",                    1.5),
-    ("FIN 4280",  "Investment Praxis",                           3.0),
-    ("FIN 4370",  "Advanced Derivative Securities",              3.0),
-    ("FIN 4400",  "Real Estate Finance",                         1.5),
-    ("FIN 4430",  "International Finance",                       3.0),
-    ("FIN 4506",  "Financial Technology: Methods and Practice",  3.0),
-    ("FIN 4510",  "Options, Futures and Derivative Securities",  3.0),
-    ("FIN 4601",  "Research Methods in Finance",                 3.0),
-]
-
-
 def seed_all():
     print("Seeding semesters...")
     for s in SEMESTERS:
@@ -263,9 +217,6 @@ def seed_all():
     db.table("courses").insert([
         {"code": code, "name": name, "credits": credits, "department": "CSE"}
         for code, name, credits in CSE_COURSES
-    ] + [
-        {"code": code, "name": name, "credits": credits, "department": dept}
-        for code, name, credits, dept in FINANCE_COURSES
     ]).execute()
 
     print("Seeding requirement categories...")
@@ -293,13 +244,10 @@ def seed_all():
     for code, name, credits in MATH_REQUIREMENTS:
         reqs.append({"category_id": cats["Mathematics"], "course_code": code,
                      "course_name": name, "credits": credits, "is_required": True})
-    for code, name, credits in FINANCE_CORE:
-        reqs.append({"category_id": cats["Finance Core"], "course_code": code,
-                     "course_name": name, "credits": credits, "is_required": True})
-    for code, name, credits in FINANCE_ELECTIVES:
-        reqs.append({"category_id": cats["Finance Elective"], "course_code": code,
+    for code, name, credits in STATS_ELECTIVES:
+        reqs.append({"category_id": cats["Mathematics"], "course_code": code,
                      "course_name": name, "credits": credits, "is_required": False,
-                     "elective_group": "FINANCE_ELECTIVE"})
+                     "elective_group": "STATS_ELECTIVE"})
     db.table("requirements").insert(reqs).execute()
 
     print("Seeding transcript...")

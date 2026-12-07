@@ -51,6 +51,7 @@ export const api = {
   },
   planner: {
     init: () => request<{ status: string; count: number }>('/api/planner/init', { method: 'POST' }),
+    reset: () => request<{ status: string; count: number }>('/api/planner/reset', { method: 'POST' }),
     semesters: () => request<Semester[]>('/api/planner/semesters'),
     all: () => request<UserCourse[]>('/api/planner/all'),
     add: (course: { semester_id: number; course_code: string; course_name: string; credits: number }) =>

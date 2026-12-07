@@ -22,6 +22,14 @@ export default function Page() {
   const [activeCourse, setActiveCourse] = useState<Course | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null)
+  const warningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const showDuplicateWarning = (message: string) => {
+    if (warningTimerRef.current) clearTimeout(warningTimerRef.current)
+    setDuplicateWarning(message)
+    warningTimerRef.current = setTimeout(() => setDuplicateWarning(null), 4000)
+  }
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -90,10 +98,16 @@ export default function Page() {
 
     if (active.data.current?.type === 'catalog') {
       const course = active.data.current.course as Course
-      const alreadyInSem = userCourses.some(
-        uc => uc.course_code === course.code && uc.semester_id === semesterId
-      )
-      if (alreadyInSem) return
+      const existing = userCourses.find(uc => uc.course_code === course.code)
+      if (existing) {
+        const status = existing.is_planned
+          ? 'already planned'
+          : existing.grade
+          ? `already completed (grade: ${existing.grade})`
+          : 'already in your planner'
+        showDuplicateWarning(`You already have ${course.code} — ${status}.`)
+        return
+      }
 
       const added = await api.planner.add({
         semester_id: semesterId,
@@ -263,6 +277,17 @@ export default function Page() {
           </div>
         )}
       </DragOverlay>
+
+      {duplicateWarning && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-amber-50 border border-amber-300 text-amber-800 text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          {duplicateWarning}
+        </div>
+      )}
 
       <Chat />
     </DndContext>
